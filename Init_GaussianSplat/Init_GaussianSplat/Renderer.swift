@@ -7,6 +7,11 @@
 
 import MetalKit
 
+struct Vertex {
+    var position: SIMD3<Float>
+    var uv: SIMD2<Float>
+}
+
 class Renderer: NSObject, MTKViewDelegate{
     private let device: MTLDevice
     private let commandQueue: MTLCommandQueue
@@ -51,10 +56,29 @@ class Renderer: NSObject, MTKViewDelegate{
         
         let vertexFunc = library.makeFunction(name: "vertex_main")
         let fragmentFunc = library.makeFunction(name: "fragment_main")
+        
+        // ---- Define Vertex Descriptor ----
+       let vertexDescriptor = MTLVertexDescriptor()
+       
+       // Position attribute (float3)
+       vertexDescriptor.attributes[0].format = .float3
+       vertexDescriptor.attributes[0].offset = 0
+       vertexDescriptor.attributes[0].bufferIndex = 0
+       
+       // UV attribute (float2)
+       vertexDescriptor.attributes[1].format = .float2
+       vertexDescriptor.attributes[1].offset = MemoryLayout<SIMD3<Float>>.stride
+       vertexDescriptor.attributes[1].bufferIndex = 0
+        
+        // Layout for buffer(0)
+        vertexDescriptor.layouts[0].stride = MemoryLayout<Vertex>.stride
+        vertexDescriptor.layouts[0].stepRate = 1
+        vertexDescriptor.layouts[0].stepFunction = .perVertex
 
         let pipelineDescriptor = MTLRenderPipelineDescriptor()
         pipelineDescriptor.vertexFunction = vertexFunc
         pipelineDescriptor.fragmentFunction = fragmentFunc
+        pipelineDescriptor.vertexDescriptor = vertexDescriptor
         pipelineDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
 
         do {
@@ -66,19 +90,18 @@ class Renderer: NSObject, MTKViewDelegate{
     
     private func createTriangleBuffer(){
         let scale = Float(0.5)
-        let quadStripVertices: [SIMD3<Float>] = [
-            SIMD3(-1.0,  1.0, 0.0) * scale, // top-left
-            SIMD3(-1.0, -1.0, 0.0) * scale, // bottom-left
-            SIMD3( 1.0,  1.0, 0.0) * scale, // top-right
-            SIMD3( 1.0, -1.0, 0.0) * scale,  // bottom-right
+        let quadVertices: [Vertex] = [
+            Vertex(position: SIMD3(-1.0,  1.0, 0.0) * scale, uv: SIMD2(0, 1)),
+            Vertex(position: SIMD3(-1.0, -1.0, 0.0) * scale, uv: SIMD2(0, 0)),
+            Vertex(position: SIMD3( 1.0,  1.0, 0.0) * scale, uv: SIMD2(1, 1)),
+            Vertex(position: SIMD3( 1.0, -1.0, 0.0) * scale, uv: SIMD2(1, 0)),
         ]
         
-            quadBuffer = device.makeBuffer(
-            bytes: quadStripVertices,
-            length: MemoryLayout<SIMD3<Float>>.stride * quadStripVertices.count,
+        quadBuffer = device.makeBuffer(
+            bytes: quadVertices,
+            length: MemoryLayout<Vertex>.stride * quadVertices.count,
             options: []
         )
-        
     }
     
 }
